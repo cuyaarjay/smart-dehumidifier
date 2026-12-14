@@ -1,6 +1,6 @@
-# smart_dehumidifier
+# IoT Smart Dehumidifier
 
-A new Flutter project.
+An IoT Based Smart Dehumidifier in Lagundi Elementary School Plaridel.
 
 ## Getting Started
 
