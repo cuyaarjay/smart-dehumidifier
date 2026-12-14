@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ESP 1 revised design</title>
+<meta name="claude:search" content="An isometric 3D illustration of a revised sensor node: a DHT22 humidity sensor raised on a thin rod above a black ESP32 circuit box, with numbered callouts. Side panels compare the old and new sensor positions and show where the node sits in a classroom. Similar to a product exploded view or a museum model diagram.">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly, precise explainer for a thesis panel, same family as the classroom setup page.
+   IDEA: a product drawing of the revised ESP 1, built from the hand sketch: sensor on top, thin rod, black box.
+   PICTURE: large isometric unit with callouts; before/after and room placement as side plates; build notes below.
+   COLOUR and TYPE: warm cream ground, charcoal box, white DHT22; blue = room air / ESP-NOW, red-orange = heat. Outfit + Inter.
+   LAYOUT: one 1600x1100 plate that scales to the screen width. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f1e6,#14201c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);overflow-x:clip}
+.plate{max-width:1600px;margin:0 auto}
+.plate svg{display:block;width:100%;height:auto;font-family:Inter,"Segoe UI",system-ui,sans-serif}
+</style>
+</head>
+<body>
+<div class="plate" id="plate"></div>
+<script>
+{
+const NS = 'http://www.w3.org/2000/svg';
+const HF = 'Outfit, "Segoe UI", Inter, sans-serif';
+const shade = (hex, f) => {
+  const n = parseInt(hex.slice(1), 16);
+  const c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(f < 1 ? v * f : v + (255 - v) * (f - 1)))));
+  return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+};
+function iso(ox, oy, s) {
+  const P = (x, y, z) => [ox + (x - y) * s * 0.866, oy + (x + y) * s * 0.5 - z * s];
+  const pts = a => a.map(p => P(...p).map(v => v.toFixed(1)).join(',')).join(' ');
+  const poly = (a, fill, stroke = 'none', sw = 1) =>
+    `<polygon points="${pts(a)}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+  const line = (a, stroke, sw = 2, dash = '') =>
+    `<polyline points="${pts(a)}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
+  const box = (x, y, z, w, d, h, col, edge = 'rgba(0,0,0,.2)') =>
+    poly([[x, y + d, z], [x + w, y + d, z], [x + w, y + d, z + h], [x, y + d, z + h]], shade(col, .86), edge, .8) +
+    poly([[x + w, y, z], [x + w, y + d, z], [x + w, y + d, z + h], [x + w, y, z + h]], shade(col, .7), edge, .8) +
+    poly([[x, y, z + h], [x + w, y, z + h], [x + w, y + d, z + h], [x, y + d, z + h]], shade(col, 1.12), edge, .8);
+  return { P, poly, line, box };
+}
+function tag(ax, ay, lx, ly, n, color, title, sub = '') {
+  const w = Math.max(title.length * 8.6, sub.length * 6.9) + (n ? 52 : 24), h = sub ? 52 : 34;
+  const tx = lx + (n ? 44 : 12);
+  const ex = ax < lx ? lx : ax > lx + w ? lx + w : lx + w / 2;
+  return `<line x1="${ax}" y1="${ay}" x2="${ex}" y2="${ly + h / 2}" stroke="${color}" stroke-width="1.6"/>
+    <circle cx="${ax}" cy="${ay}" r="5" fill="${color}" stroke="#fff" stroke-width="1.6"/>
+    <rect x="${lx}" y="${ly}" width="${w}" height="${h}" rx="12" fill="#fffdf8" stroke="${color}" stroke-width="1.6"/>
+    ${n ? `<circle cx="${lx + 22}" cy="${ly + h / 2}" r="14" fill="${color}"/><text x="${lx + 22}" y="${ly + h / 2 + 5}" text-anchor="middle" font-family='${HF}' font-size="16" font-weight="700" fill="#fff">${n}</text>` : ''}
+    <text x="${tx}" y="${ly + 22}" font-family='${HF}' font-size="16" font-weight="700" fill="#1d2623">${title}</text>
+    ${sub ? `<text x="${tx}" y="${ly + 41}" font-size="13" fill="#5d6762">${sub}</text>` : ''}`;
+}
+const pill = (x, y, t, col) => `<rect x="${x - t.length * 3.9 - 10}" y="${y - 15}" width="${t.length * 7.8 + 20}" height="24" rx="12" fill="#fffdf8" stroke="${col}" stroke-width="1.4"/><text x="${x}" y="${y + 2}" text-anchor="middle" font-size="13" font-weight="600" fill="#1d2623">${t}</text>`;
+
+let g = '';
+// background plate
+g += `<rect width="1600" height="1100" fill="#f6f1e6"/>`;
+g += `<rect x="20" y="150" width="950" height="810" rx="26" fill="url(#sky)" stroke="#e2d8c4"/>`;
+
+// title
+g += `<text x="44" y="70" font-family='${HF}' font-size="42" font-weight="700" fill="#1d2623">ESP 1, revised: the DHT22 on a thin rod above the box</text>`;
+g += `<text x="46" y="108" font-size="18" fill="#5d6762">Smart Dehumidifier prototype · the sensor is lifted away from the ESP32's heat so it reads the room, not the circuit box.</text>`;
+
+/* ---------- main unit ---------- */
+{
+  const { P, poly, line, box } = iso(520, 660, 17);
+  // wall shelf + brackets
+  g += poly([[-3, -3, -1.6], [18, -3, -1.6], [18, 14, -1.6], [-3, 14, -1.6]], 'rgba(0,0,0,.08)');
+  g += box(-2, -2, -1.6, 19, 15, 1.6, '#b98657');
+  // shadow of the box on the shelf
+  g += poly([[.6, .6, 0], [15.4, .6, 0], [15.4, 11.4, 0], [.6, 11.4, 0]], 'rgba(0,0,0,.22)');
+  // black circuit box
+  g += box(0, 0, 0, 14, 10, 9, '#2a3033');
+  // lid seam
+  g += line([[0, 10, 8.2], [14, 10, 8.2], [14, 0, 8.2]], '#151a1c', 1.6);
+  // side vents (+y face and +x face), low on the box
+  for (let x = 2; x <= 11; x += 1.5) g += line([[x, 10, 1.4], [x, 10, 3.6]], '#0f1314', 3);
+  for (let y = 1.5; y <= 4.5; y += 1.5) g += line([[14, y, 1.4], [14, y, 3.6]], '#0f1314', 3);
+  // DC jack on the +x face, with the adaptor lead
+  g += box(14, 6.8, 3.6, .8, 1.8, 1.8, '#111');
+  g += line([[14.8, 7.7, 4.5], [17, 8.4, 3.4], [18.5, 9, .2], [18.5, 11, -1]], '#1b1b1b', 3.4);
+  // status LED (off) on the +y face
+  g += poly([[11.2, 10, 6.4], [12, 10, 6.4], [12, 10, 7.2], [11.2, 10, 7.2]], '#55602f');
+  // cable gland on the lid, rod
+  g += box(6.2, 4.2, 9, 1.6, 1.6, .9, '#111');
+  g += box(6.75, 4.75, 9.9, .5, .5, 20.3, '#b9c2c7', 'rgba(0,0,0,.25)');
+  // three wires along the rod with cable ties
+  const wx = [[7.55, '#d23b3b'], [7.85, '#e3b400'], [8.15, '#222']];
+  for (const [o, c] of wx) g += line([[o - .3, 5.3, 9.9], [o - .3, 5.3, 29.4], [o - .5, 5.6, 30.4]], c, 2);
+  for (const z of [14, 19, 24, 28]) g += box(6.65, 4.65, z, .9, .9, .25, '#111');
+  // bracket + DHT22 on top
+  g += box(6.3, 4.3, 30.2, 1.4, 1.4, .5, '#8e979c');
+  g += box(5.4, 4.1, 30.7, 3.2, 1.8, 4.8, '#f4f6f5');
+  for (let z = 31.5; z < 35; z += .7) g += line([[5.8, 5.9, z], [8.2, 5.9, z]], '#aeb6b2', 1.2);
+  for (const x of [6.3, 7, 7.7]) g += line([[x, 5.2, 30.7], [x, 5.2, 30.2]], '#c9a227', 1.6);
+
+  // heat: small, rising and fading well below the sensor
+  for (const [x, y] of [[4, 5], [7, 3], [10, 5]]) {
+    const [a, b] = P(x, y, 9.4);
+    g += `<path d="M${a} ${b} q-10 -22 0 -44 q10 -22 0 -44" fill="none" stroke="url(#heat)" stroke-width="4" stroke-linecap="round"/>`;
+  }
+  // room air flowing freely across the sensor
+  { const [sx, sy] = P(7, 5, 33);
+    for (const dy of [-20, 22]) g += `<path d="M${sx - 120} ${sy + dy} q120 -14 240 0" fill="none" stroke="#5b9db3" stroke-width="3" stroke-dasharray="10 7" marker-end="url(#air)"/>`; }
+  // height bracket for the rod
+  {
+    const [a1, b1] = P(7, 5, 9.9), [a2, b2] = P(7, 5, 30.2);
+    g += `<line x1="${a1 + 74}" y1="${b1}" x2="${a2 + 74}" y2="${b2}" stroke="#5d6762" stroke-width="1.4" marker-start="url(#tick)" marker-end="url(#tick)"/>`;
+    g += `<text x="${a1 + 86}" y="${b2 + 90}" font-size="14" font-weight="600" fill="#5d6762">15–20 cm or more</text>`;
+  }
+
+  g += tag(...P(5.4, 5, 33.5), 44, 172, 1, '#1b7f9e', 'DHT22 sensor (+, OUT, −)', 'OUT → GPIO4 · open air, no cover');
+  g += tag(...P(6.75, 5.25, 21), 44, 420, 2, '#5d6762', 'Thin rod / mast', '3 wires tied along it: 3V3, GPIO4, GND');
+  g += tag(...P(4, 10, 2.6), 44, 840, 4, '#2f5d50', 'Side vents', 'Low on the sides, none on the lid');
+  g += tag(...P(14, 5, 6), 690, 620, 3, '#2a3033', 'Black circuit box · ESP32', 'Sends readings to ESP 2 by ESP-NOW');
+  g += tag(...P(14.8, 7.7, 4.5), 700, 790, 5, '#3a3a3a', 'DC jack', 'From the 5 V adaptor');
+  { const [a, b] = P(7, 3, 14.5);
+    g += `<text x="${a + 60}" y="${b - 18}" font-size="13.5" fill="#b4432a" font-weight="600">Box heat rises and fades</text><text x="${a + 60}" y="${b}" font-size="13.5" fill="#b4432a">before it reaches the sensor</text>`; }
+  { const [a, b] = P(7, 5, 33);
+    g += `<text x="${a + 140}" y="${b - 6}" font-size="13.5" fill="#2e7590" font-weight="600">Room air moves freely</text><text x="${a + 140}" y="${b + 12}" font-size="13.5" fill="#2e7590">around the DHT22</text>`; }
+}
+
+/* ---------- before / after ---------- */
+{
+  const X = 1000, Y = 150, W = 580, H = 400;
+  g += `<rect x="${X}" y="${Y}" width="${W}" height="${H}" rx="22" fill="#fffdf8" stroke="#e2d8c4"/>`;
+  g += `<text x="${X + 28}" y="${Y + 44}" font-family='${HF}' font-size="22" font-weight="700" fill="#1d2623">Before and after</text>`;
+  g += `<line x1="${X + W / 2}" y1="${Y + 70}" x2="${X + W / 2}" y2="${Y + H - 24}" stroke="#e2d8c4" stroke-width="1.5"/>`;
+  const wave = (x, y, col, n = 3) => Array.from({ length: n }, (_, i) =>
+    `<path d="M${x + i * 22} ${y} q-7 -14 0 -28 q7 -14 0 -28" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round" opacity="${.9 - i * .1}"/>`).join('');
+  // before: sensor hung right under the box on the wall
+  { const cx = X + W / 4;
+    g += `<rect x="${cx - 70}" y="${Y + 92}" width="10" height="200" fill="#e9dcc0"/>`;
+    g += `<rect x="${cx - 60}" y="${Y + 120}" width="110" height="74" rx="8" fill="#2a3033"/>`;
+    g += `<rect x="${cx - 14}" y="${Y + 196}" width="30" height="42" rx="4" fill="#f4f6f5" stroke="#aeb6b2"/>`;
+    g += wave(cx - 30, Y + 270, '#e4572e');
+    g += `<path d="M${cx + 34} ${Y + 200} q14 10 0 30" fill="none" stroke="#e4572e" stroke-width="3" marker-end="url(#hot)"/>`;
+    g += `<text x="${cx}" y="${Y + 320}" text-anchor="middle" font-family='${HF}' font-size="17" font-weight="700" fill="#1d2623">Before · Dec 9 field test</text>`;
+    g += `<text x="${cx}" y="${Y + 344}" text-anchor="middle" font-size="13.5" fill="#5d6762">DHT22 right under the box</text>`;
+    g += `<text x="${cx}" y="${Y + 364}" text-anchor="middle" font-size="13.5" fill="#b4432a" font-weight="600">Read high temperature, low RH</text>`; }
+  // after: sensor on the rod above the box
+  { const cx = X + 3 * W / 4;
+    g += `<rect x="${cx - 55}" y="${Y + 220}" width="110" height="74" rx="8" fill="#2a3033"/>`;
+    g += `<rect x="${cx - 3}" y="${Y + 120}" width="6" height="100" fill="#b9c2c7"/>`;
+    g += `<rect x="${cx - 15}" y="${Y + 78}" width="30" height="42" rx="4" fill="#f4f6f5" stroke="#aeb6b2"/>`;
+    g += `<g opacity=".55">${wave(cx - 22, Y + 216, '#e4572e', 3).replace(/q-7 -14 0 -28 q7 -14 0 -28/g, 'q-6 -12 0 -24')}</g>`;
+    g += `<path d="M${cx - 80} ${Y + 104} H${cx + 72}" stroke="#5b9db3" stroke-width="3" stroke-dasharray="9 6" marker-end="url(#air)"/>`;
+    g += `<text x="${cx}" y="${Y + 320}" text-anchor="middle" font-family='${HF}' font-size="17" font-weight="700" fill="#1d2623">After · revised ESP 1</text>`;
+    g += `<text x="${cx}" y="${Y + 344}" text-anchor="middle" font-size="13.5" fill="#5d6762">DHT22 lifted on a thin rod</text>`;
+    g += `<text x="${cx}" y="${Y + 364}" text-anchor="middle" font-size="13.5" fill="#2e7590" font-weight="600">Reads the classroom air</text>`; }
+}
+
+/* ---------- where it goes ---------- */
+{
+  const X = 1000, Y = 570, W = 580, H = 390;
+  g += `<rect x="${X}" y="${Y}" width="${W}" height="${H}" rx="22" fill="#fffdf8" stroke="#e2d8c4"/>`;
+  g += `<text x="${X + 28}" y="${Y + 44}" font-family='${HF}' font-size="22" font-weight="700" fill="#1d2623">Where it goes in the classroom</text>`;
+  const RW = 90, RD = 62, RH = 22;
+  const { P, poly, line, box } = iso(1292, 726, 2.75);
+  g += poly([[0, 0, 0], [RW, 0, 0], [RW, RD, 0], [0, RD, 0]], '#c3915f');
+  for (let x = 6; x < RW; x += 6) g += line([[x, 0, 0], [x, RD, 0]], '#b07f50', .8);
+  g += poly([[0, 0, 0], [0, RD, 0], [0, RD, RH], [0, 0, RH]], '#ece0c6');
+  g += poly([[0, 0, 0], [RW, 0, 0], [RW, 0, RH], [0, 0, RH]], '#f4ead6');
+  g += poly([[0, 14, 7], [0, 46, 7], [0, 46, 18], [0, 14, 18]], '#2f5d50', '#8c623f', 1.5);
+  for (const y of [18, 34, 50]) for (const x of [30, 46, 62, 76]) g += box(x, y, 0, 4, 4, 4, '#7a5136', 'none');
+  // ESP 2 + dehumidifier at the front
+  g += box(2, 40, 0, 7, 7, 13, '#e7edf0') + box(2, 50, 0, 6, 6, 3.5, '#2a3033');
+  // ESP 1 at the back of the room, up high on its shelf
+  g += box(RW - 9, 0, 12, 5, 3, .6, '#b98657') + box(RW - 8, 0, 12.6, 3, 2.2, 2.2, '#2a3033');
+  g += box(RW - 6.7, .9, 14.8, .4, .4, 4.2, '#b9c2c7') + box(RW - 7.2, .5, 19, 1.4, 1.2, 2, '#f4f6f5');
+  const e1 = P(RW - 6.5, 1, 20), e2 = P(5, 53, 4);
+  g += `<path d="M${e1[0]} ${e1[1]} Q${(e1[0] + e2[0]) / 2} ${Math.min(e1[1], e2[1]) - 60} ${e2[0]} ${e2[1]}" fill="none" stroke="#1b7f9e" stroke-width="3" stroke-dasharray="9 6"/>`;
+  g += pill(e1[0] - 110, e1[1] - 34, 'ESP 1 · back of the room, up high', '#1b7f9e');
+  g += pill(e2[0] + 40, e2[1] + 52, 'ESP 2 + dehumidifier · front', '#2f5d50');
+  g += pill(X + W / 2 + 20, Y + 92, 'ESP-NOW radio link, no cable across the room', '#1b7f9e');
+}
+
+/* ---------- build notes ---------- */
+{
+  const notes = [
+    ['Rod', 'At least 15–20 cm. Plastic or PVC tube is safer than bare metal: no shorts, less heat conducted.'],
+    ['Box', 'Vents low on the sides only, so warm air does not rise straight up the rod to the sensor.'],
+    ['Place', 'Back of the room, up high. Out of direct sun, the fan stream and the dehumidifier exhaust.'],
+    ['Check', 'After mounting, compare with a reference hygrometer for 1 h; set RH_OFFSET / T_OFFSET.'],
+  ];
+  const y0 = 985, cw = 380;
+  notes.forEach(([h, t], i) => {
+    const x = 20 + i * (cw + 13);
+    g += `<rect x="${x}" y="${y0}" width="${cw}" height="96" rx="16" fill="#2f5d50"/>`;
+    g += `<text x="${x + 20}" y="${y0 + 30}" font-family='${HF}' font-size="18" font-weight="700" fill="#fff">${h}</text>`;
+    const words = t.split(' '); let ln = '', lines = [];
+    for (const w of words) { if ((ln + ' ' + w).length > 50) { lines.push(ln); ln = w; } else ln = ln ? ln + ' ' + w : w; }
+    lines.push(ln);
+    lines.forEach((l, k) => g += `<text x="${x + 20}" y="${y0 + 55 + k * 19}" font-size="13.5" fill="#d7e4dc">${l}</text>`);
+  });
+}
+
+document.getElementById('plate').innerHTML =
+  `<svg xmlns="${NS}" viewBox="0 0 1600 1100" role="img" aria-label="Revised ESP 1: a white DHT22 sensor sits on top of a thin rod about 15 to 20 centimetres tall, which rises from the lid of a black ESP32 circuit box on a wall shelf. Three wires run along the rod. Heat from the box rises and fades below the sensor. Side panels compare the old position, with the sensor right under the box, to the new one, and show ESP 1 high at the back of the classroom sending to ESP 2 and the dehumidifier at the front.">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9f1f2"/><stop offset="1" stop-color="#f4efe4"/></linearGradient>
+    <linearGradient id="heat" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#e4572e" stop-opacity=".85"/><stop offset="1" stop-color="#e4572e" stop-opacity="0"/></linearGradient>
+    <marker id="air" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b9db3"/></marker>
+    <marker id="hot" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#e4572e"/></marker>
+    <marker id="tick" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="10" markerHeight="10" orient="auto"><path d="M5,0 V10" stroke="#5d6762" stroke-width="2"/></marker>
+  </defs>${g}</svg>`;
+}
+</script>
+</body>
+</html>
