@@ -1,6 +1,6 @@
 # IoT Smart Dehumidifier
 
-An IoT Based Smart Dehumidifier in Lagundi Elementary School Plaridel.
+Flutter Based IoT Smart Dehumidifier.
 
 ## Getting Started
 
